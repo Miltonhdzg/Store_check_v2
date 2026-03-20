@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0f4c5c" />
+    <title>Store Check</title>
+    <link rel="manifest" href="./manifest.json" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="https://unpkg.com/html5-qrcode" defer></script>
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="hero">
+        <p class="eyebrow">Store Check v2</p>
+        <h1>Registro y captura en piso</h1>
+        <p class="hero-copy">
+          App ligera para promotores. Escanea, valida y guarda información incluso en condiciones de red inestables.
+        </p>
+        <div id="network-status" class="network-status" aria-live="polite"></div>
+      </header>
+
+      <nav class="tab-bar" aria-label="Secciones principales">
+        <button class="tab-button active" data-tab-target="register-panel" type="button">
+          Registrar
+        </button>
+        <button class="tab-button" data-tab-target="capture-panel" type="button">
+          Capturar precio
+        </button>
+      </nav>
+
+      <main class="content">
+        <section id="register-panel" class="panel active" aria-labelledby="Registro de producto">
+          <div class="card">
+            <div class="card-head">
+              <h2>Registro de producto</h2>
+              <p>Escanea el código, valida que no exista y guarda el nombre del producto.</p>
+            </div>
+
+            <div class="field-group">
+              <label for="register-barcode">Código de barras</label>
+              <div class="inline-field">
+                <input
+                  id="register-barcode"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  placeholder="Escanea o captura manualmente"
+                />
+                <button id="register-scan-btn" class="primary-btn" type="button">Escanear</button>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label for="register-name">Nombre del producto</label>
+              <input
+                id="register-name"
+                type="text"
+                autocomplete="off"
+                placeholder="Ej. Shampoo 400 ml"
+              />
+            </div>
+
+            <div class="summary-box">
+              <span class="summary-label">Último código leído</span>
+              <strong id="register-barcode-preview">Sin escanear</strong>
+            </div>
+
+            <button id="register-submit-btn" class="primary-btn wide-btn" type="button">
+              Guardar producto
+            </button>
+
+            <div id="register-feedback" class="feedback" aria-live="polite"></div>
+          </div>
+        </section>
+
+        <section id="capture-panel" class="panel" aria-labelledby="Captura de precio">
+          <div class="card">
+            <div class="card-head">
+              <h2>Captura de precio</h2>
+              <p>Primero selecciona la ubicación, luego busca el producto por código y registra el precio.</p>
+            </div>
+
+            <div class="grid-fields">
+              <div class="field-group">
+                <label for="chain-select">Cadena</label>
+                <select id="chain-select">
+                  <option value="">Selecciona cadena</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label for="state-select">Estado</label>
+                <select id="state-select" disabled>
+                  <option value="">Selecciona estado</option>
+                </select>
+              </div>
+
+              <div class="field-group">
+                <label for="store-select">Tienda</label>
+                <select id="store-select" disabled>
+                  <option value="">Selecciona tienda</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label for="capture-barcode">Código de barras</label>
+              <div class="inline-field">
+                <input
+                  id="capture-barcode"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="off"
+                  placeholder="Escanea o captura manualmente"
+                />
+                <button id="capture-scan-btn" class="primary-btn" type="button">Escanear</button>
+              </div>
+            </div>
+
+            <button id="capture-lookup-btn" class="secondary-btn wide-btn" type="button">
+              Buscar producto
+            </button>
+
+            <div class="summary-box">
+              <span class="summary-label">Producto detectado</span>
+              <strong id="capture-product-name">Pendiente</strong>
+            </div>
+
+            <div class="field-group">
+              <label for="price-input">Precio</label>
+              <input
+                id="price-input"
+                type="number"
+                min="0"
+                step="0.01"
+                inputmode="decimal"
+                placeholder="0.00"
+                disabled
+              />
+            </div>
+
+            <button id="capture-submit-btn" class="primary-btn wide-btn" type="button" disabled>
+              Guardar precio
+            </button>
+
+            <div id="capture-feedback" class="feedback" aria-live="polite"></div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div id="scanner-modal" class="scanner-modal hidden" aria-hidden="true">
+      <div class="scanner-card">
+        <div class="scanner-head">
+          <div>
+            <p class="eyebrow">Cámara</p>
+            <h3>Escáner de código</h3>
+          </div>
+          <button id="close-scanner-btn" class="ghost-btn" type="button">Cerrar</button>
+        </div>
+        <div id="scanner-reader" class="scanner-reader"></div>
+        <p id="scanner-hint" class="scanner-hint">Apunta la cámara al código de barras.</p>
+      </div>
+    </div>
+  </body>
+</html>

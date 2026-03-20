@@ -1,0 +1,11 @@
+{
+  "name": "Store Check v2",
+  "short_name": "StoreCheck",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f4efe8",
+  "theme_color": "#0f4c5c",
+  "lang": "es-MX",
+  "orientation": "portrait-primary",
+  "icons": []
+}
