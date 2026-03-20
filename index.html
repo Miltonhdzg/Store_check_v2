@@ -166,7 +166,10 @@
           </div>
           <button id="close-scanner-btn" class="ghost-btn" type="button">Cerrar</button>
         </div>
-        <div id="scanner-reader" class="scanner-reader"></div>
+        <div class="scanner-reader">
+          <video id="scanner-video" class="scanner-video hidden" autoplay muted playsinline></video>
+          <div id="scanner-reader" class="scanner-reader-fallback hidden"></div>
+        </div>
         <p id="scanner-hint" class="scanner-hint">Apunta la cámara al código de barras.</p>
       </div>
     </div>

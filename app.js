@@ -3,13 +3,29 @@ const CONFIG = {
   locationsCacheKey: "storecheck_locations_cache_v1",
   locationsCacheTtlMs: 6 * 60 * 60 * 1000,
   requestTimeoutMs: 15000,
+  barcodeFormats: [
+    "ean_13",
+    "ean_8",
+    "upc_a",
+    "upc_e",
+    "code_128",
+    "code_39",
+    "itf",
+    "codabar",
+  ],
 };
 
 const state = {
   activeTab: "register-panel",
   scanMode: null,
   scanner: null,
+  scannerEngine: null,
   scannerActive: false,
+  scannerFrameId: null,
+  detector: null,
+  detectorFormats: null,
+  scanLock: false,
+  videoStream: null,
   locations: [],
   currentProduct: null,
   submittingRegister: false,
@@ -49,6 +65,8 @@ function bindElements() {
   el.priceInput = document.getElementById("price-input");
 
   el.scannerModal = document.getElementById("scanner-modal");
+  el.scannerVideo = document.getElementById("scanner-video");
+  el.scannerReader = document.getElementById("scanner-reader");
   el.scannerHint = document.getElementById("scanner-hint");
   el.closeScannerBtn = document.getElementById("close-scanner-btn");
 }
@@ -195,34 +213,24 @@ function fillSelect(selectElement, values, placeholder) {
 }
 
 async function openScanner(mode) {
-  if (typeof Html5Qrcode === "undefined") {
-    showGlobalError("No se pudo cargar la librería del escáner.");
-    return;
-  }
-
   state.scanMode = mode;
   el.scannerModal.classList.remove("hidden");
   el.scannerModal.setAttribute("aria-hidden", "false");
   el.scannerHint.textContent = "Apunta la cámara al código de barras.";
 
-  if (!state.scanner) {
-    state.scanner = new Html5Qrcode("scanner-reader");
-  }
-
   try {
-    await state.scanner.start(
-      { facingMode: "environment" },
-      {
-        fps: 10,
-        qrbox: { width: 260, height: 120 },
-        aspectRatio: 1.7,
-      },
-      onScanSuccess,
-      () => {}
-    );
-    state.scannerActive = true;
-  } catch (error) {
-    closeScanner();
+    if (await canUseNativeScanner()) {
+      try {
+        await startNativeScanner();
+        return;
+      } catch (_) {
+        // Si el detector nativo falla, usa el escáner JS como respaldo.
+      }
+    }
+
+    await startFallbackScanner();
+  } catch (_) {
+    await closeScanner();
     showGlobalError("No fue posible iniciar la cámara. Revisa permisos del navegador.");
   }
 }
@@ -230,24 +238,45 @@ async function openScanner(mode) {
 async function closeScanner() {
   el.scannerModal.classList.add("hidden");
   el.scannerModal.setAttribute("aria-hidden", "true");
-  if (state.scanner && state.scannerActive) {
+
+  if (state.scannerFrameId) {
+    window.cancelAnimationFrame(state.scannerFrameId);
+    state.scannerFrameId = null;
+  }
+
+  if (state.videoStream) {
+    state.videoStream.getTracks().forEach((track) => track.stop());
+    state.videoStream = null;
+  }
+
+  if (el.scannerVideo) {
+    el.scannerVideo.pause();
+    el.scannerVideo.srcObject = null;
+  }
+
+  if (state.scanner && state.scannerActive && state.scannerEngine === "html5") {
     try {
       await state.scanner.stop();
       await state.scanner.clear();
     } catch (_) {
       // Ignora errores de cierre para no bloquear futuros intentos de escaneo.
-    } finally {
-      state.scannerActive = false;
     }
   }
+
+  state.scannerEngine = null;
+  state.scannerActive = false;
+  state.scanLock = false;
+  state.detector = null;
+  resetScannerViewport();
 }
 
 async function onScanSuccess(decodedText) {
   const barcode = sanitizeBarcode(decodedText);
-  if (!barcode) {
+  if (!barcode || state.scanLock) {
     return;
   }
 
+  state.scanLock = true;
   el.scannerHint.textContent = `Código detectado: ${barcode}`;
   await closeScanner();
 
@@ -262,6 +291,143 @@ async function onScanSuccess(decodedText) {
     setFeedback(el.captureFeedback, "Código leído. Buscando producto...", "loading");
     await handleCaptureLookup();
   }
+}
+
+async function canUseNativeScanner() {
+  if (typeof BarcodeDetector === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+    return false;
+  }
+
+  const formats = await getDetectorFormats();
+  return formats.length > 0;
+}
+
+async function getDetectorFormats() {
+  if (Array.isArray(state.detectorFormats)) {
+    return state.detectorFormats;
+  }
+
+  try {
+    if (typeof BarcodeDetector.getSupportedFormats !== "function") {
+      state.detectorFormats = [...CONFIG.barcodeFormats];
+      return state.detectorFormats;
+    }
+
+    const supported = await BarcodeDetector.getSupportedFormats();
+    state.detectorFormats = CONFIG.barcodeFormats.filter((format) => supported.includes(format));
+    return state.detectorFormats;
+  } catch {
+    state.detectorFormats = [];
+    return state.detectorFormats;
+  }
+}
+
+async function startNativeScanner() {
+  resetScannerViewport("native");
+  const formats = await getDetectorFormats();
+  state.detector = new BarcodeDetector({ formats });
+  state.videoStream = await navigator.mediaDevices.getUserMedia({
+    audio: false,
+    video: {
+      facingMode: { ideal: "environment" },
+      width: { ideal: 1280 },
+      height: { ideal: 720 },
+    },
+  });
+
+  el.scannerVideo.srcObject = state.videoStream;
+  await el.scannerVideo.play();
+
+  state.scannerEngine = "native";
+  state.scannerActive = true;
+  state.scanLock = false;
+  el.scannerHint.textContent = "Escaneo rápido activado.";
+  scheduleNativeDetection();
+}
+
+function scheduleNativeDetection() {
+  if (!state.scannerActive || state.scannerEngine !== "native") {
+    return;
+  }
+
+  state.scannerFrameId = window.requestAnimationFrame(async () => {
+    try {
+      if (
+        !el.scannerVideo.videoWidth ||
+        el.scannerVideo.readyState < HTMLMediaElement.HAVE_CURRENT_DATA
+      ) {
+        scheduleNativeDetection();
+        return;
+      }
+
+      const detections = await state.detector.detect(el.scannerVideo);
+      const match = detections.find((item) => sanitizeBarcode(item.rawValue));
+
+      if (match?.rawValue) {
+        await onScanSuccess(match.rawValue);
+        return;
+      }
+    } catch (_) {
+      // Si falla una detección puntual, el siguiente frame vuelve a intentar.
+    }
+
+    scheduleNativeDetection();
+  });
+}
+
+async function startFallbackScanner() {
+  if (typeof Html5Qrcode === "undefined") {
+    throw new Error("No se pudo cargar la librería del escáner.");
+  }
+
+  resetScannerViewport("html5");
+
+  if (!state.scanner) {
+    state.scanner = new Html5Qrcode("scanner-reader");
+  }
+
+  await state.scanner.start(
+    { facingMode: "environment" },
+    {
+      fps: 14,
+      qrbox: { width: 280, height: 140 },
+      aspectRatio: 1.7,
+      formatsToSupport: getHtml5QrcodeFormats(),
+    },
+    onScanSuccess,
+    () => {}
+  );
+
+  state.scannerEngine = "html5";
+  state.scannerActive = true;
+  state.scanLock = false;
+  el.scannerHint.textContent = "Escáner de respaldo activado.";
+}
+
+function resetScannerViewport(mode = null) {
+  el.scannerVideo.classList.toggle("hidden", mode !== "native");
+  el.scannerReader.classList.toggle("hidden", mode !== "html5");
+
+  if (mode !== "html5") {
+    el.scannerReader.innerHTML = "";
+  }
+}
+
+function getHtml5QrcodeFormats() {
+  if (typeof Html5QrcodeSupportedFormats === "undefined") {
+    return undefined;
+  }
+
+  return [
+    Html5QrcodeSupportedFormats.EAN_13,
+    Html5QrcodeSupportedFormats.EAN_8,
+    Html5QrcodeSupportedFormats.UPC_A,
+    Html5QrcodeSupportedFormats.UPC_E,
+    Html5QrcodeSupportedFormats.CODE_128,
+    Html5QrcodeSupportedFormats.CODE_39,
+    Html5QrcodeSupportedFormats.ITF,
+    Html5QrcodeSupportedFormats.CODABAR,
+  ].filter(Boolean);
 }
 
 async function handleRegisterSubmit() {
