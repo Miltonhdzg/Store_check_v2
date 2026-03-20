@@ -106,9 +106,36 @@ Parámetros:
 - `estado`
 - `tienda`
 
+### `POST action=savePricesBatch`
+
+Parámetro:
+
+- `payload`
+
+Ejemplo:
+
+```json
+{
+  "location": {
+    "cadena": "Cadena A",
+    "estado": "Nuevo Leon",
+    "tienda": "Sucursal 01"
+  },
+  "items": [
+    {
+      "barcode": "7501234567890",
+      "productName": "Producto demo",
+      "price": "18.50"
+    }
+  ]
+}
+```
+
 ## Consideraciones de operación
 
 - El catálogo de ubicaciones se guarda en caché local durante 6 horas para reducir llamadas.
-- Si la red falla, la app informa al usuario y evita envíos incompletos.
-- El escáner usa `html5-qrcode` y solicita cámara tras pulsar `Escanear`.
+- La captura de precios funciona por lote: la ubicación se fija una vez y luego se agregan varios productos a una lista temporal.
+- El borrador de captura se guarda localmente en el dispositivo para no perder avance.
+- Si la red falla, la app permite seguir revisando el lote pero el envío final requiere conexión.
+- El escáner usa `BarcodeDetector` cuando está disponible y `html5-qrcode` como respaldo.
 - El service worker deja disponible la interfaz incluso si la conexión es lenta o intermitente.

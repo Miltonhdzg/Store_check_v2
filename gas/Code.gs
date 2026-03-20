@@ -35,6 +35,8 @@ function handleRequest_(params) {
             tienda: params.tienda,
           })
         );
+      case 'savePricesBatch':
+        return jsonOutput_(savePricesBatch_(params.payload));
       default:
         return jsonOutput_({
           success: false,
@@ -54,7 +56,8 @@ function getProduct_(barcode) {
 
   const sheet = getSheet_(SHEETS.PRODUCTS);
   const rows = getDataRows_(sheet);
-  const match = rows.find((row) => normalize_(row.barcode) === normalize_(barcode));
+  const targetBarcode = normalizeBarcode_(barcode);
+  const match = rows.find((row) => normalizeBarcode_(row.barcode) === targetBarcode);
 
   return {
     success: true,
@@ -120,6 +123,66 @@ function savePrice_(payload) {
   };
 }
 
+function savePricesBatch_(payload) {
+  validateRequired_(payload, 'payload');
+
+  const parsed = JSON.parse(payload);
+  const location = parsed.location || {};
+  const items = Array.isArray(parsed.items) ? parsed.items : [];
+  if (!items.length) {
+    throw new Error('No hay registros para guardar.');
+  }
+
+  ['cadena', 'estado', 'tienda'].forEach((field) => {
+    validateRequired_(location[field], field);
+  });
+
+  const errors = [];
+  const rows = [];
+
+  items.forEach((item, index) => {
+    try {
+      ['barcode', 'productName', 'price'].forEach((field) => {
+        validateRequired_(item[field], field);
+      });
+
+      const numericPrice = Number(item.price);
+      if (!numericPrice || numericPrice <= 0) {
+        throw new Error('Precio invalido');
+      }
+
+      rows.push([
+        new Date(),
+        String(item.barcode).trim(),
+        String(item.productName).trim(),
+        numericPrice,
+        String(location.cadena).trim(),
+        String(location.estado).trim(),
+        String(location.tienda).trim(),
+      ]);
+    } catch (error) {
+      errors.push({
+        index: index,
+        barcode: item.barcode || '',
+        message: error.message || 'Registro invalido',
+      });
+    }
+  });
+
+  if (rows.length) {
+    const sheet = getSheet_(SHEETS.PRICES);
+    const startRow = sheet.getLastRow() + 1;
+    sheet.getRange(startRow, 1, rows.length, rows[0].length).setValues(rows);
+  }
+
+  return {
+    success: true,
+    savedCount: rows.length,
+    errors: errors,
+    message: rows.length ? 'Lote procesado correctamente.' : 'No se guardaron registros.',
+  };
+}
+
 function getSheet_(sheetName) {
   const spreadsheet = SpreadsheetApp.openById(SPREADSHEET_ID);
   const sheet = spreadsheet.getSheetByName(sheetName);
@@ -154,6 +217,16 @@ function normalizeHeader_(value) {
 
 function normalize_(value) {
   return String(value || '').trim().toLowerCase();
+}
+
+function normalizeBarcode_(value) {
+  const cleaned = String(value || '').trim().replace(/\s+/g, '').toLowerCase();
+  if (!cleaned) {
+    return '';
+  }
+
+  const withoutLeadingZeros = cleaned.replace(/^0+/, '');
+  return withoutLeadingZeros || '0';
 }
 
 function validateRequired_(value, fieldName) {

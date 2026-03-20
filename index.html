@@ -21,9 +21,6 @@
       <header class="hero">
         <p class="eyebrow">Store Check v2</p>
         <h1>Registro y captura en piso</h1>
-        <p class="hero-copy">
-          App ligera para promotores. Escanea, valida y guarda información incluso en condiciones de red inestables.
-        </p>
         <div id="network-status" class="network-status" aria-live="polite"></div>
       </header>
 
@@ -85,73 +82,103 @@
           <div class="card">
             <div class="card-head">
               <h2>Captura de precio</h2>
-              <p>Primero selecciona la ubicación, luego busca el producto por código y registra el precio.</p>
+              <p>Selecciona la tienda una sola vez, captura varios productos y confirma el envío al final.</p>
             </div>
 
-            <div class="grid-fields">
-              <div class="field-group">
-                <label for="chain-select">Cadena</label>
-                <select id="chain-select">
-                  <option value="">Selecciona cadena</option>
-                </select>
+            <div class="capture-stack">
+              <section class="subcard">
+                <div class="subcard-head">
+                  <h3>Ubicación</h3>
+                  <p>Configúrala una vez para toda la captura.</p>
+                </div>
+
+                <div class="grid-fields">
+                  <div class="field-group">
+                    <label for="chain-select">Cadena</label>
+                    <select id="chain-select">
+                      <option value="">Selecciona cadena</option>
+                    </select>
+                  </div>
+
+                  <div class="field-group">
+                    <label for="state-select">Estado</label>
+                    <select id="state-select" disabled>
+                      <option value="">Selecciona estado</option>
+                    </select>
+                  </div>
+
+                  <div class="field-group">
+                    <label for="store-select">Tienda</label>
+                    <select id="store-select" disabled>
+                      <option value="">Selecciona tienda</option>
+                    </select>
+                  </div>
+                </div>
+
+                <button id="start-capture-btn" class="secondary-btn wide-btn" type="button" disabled>
+                  Iniciar captura
+                </button>
+              </section>
+
+              <section class="subcard">
+                <div class="subcard-head compact-head">
+                  <h3>Escaneo rápido</h3>
+                  <p>Escanea, agrega y el cursor caerá en el precio del producto nuevo.</p>
+                </div>
+
+                <div class="field-group">
+                  <label for="capture-barcode">Código de barras</label>
+                  <div class="inline-field dual-action-field">
+                    <input
+                      id="capture-barcode"
+                      type="text"
+                      inputmode="numeric"
+                      autocomplete="off"
+                      placeholder="Escanea o captura manualmente"
+                      disabled
+                    />
+                    <button id="capture-scan-btn" class="primary-btn" type="button" disabled>
+                      Escanear
+                    </button>
+                    <button id="capture-add-btn" class="secondary-btn" type="button" disabled>
+                      Agregar
+                    </button>
+                  </div>
+                </div>
+
+                <div class="summary-box compact-summary capture-last-read">
+                  <span class="summary-label">Último leído</span>
+                  <strong id="capture-barcode-preview">Pendiente</strong>
+                  <span id="capture-product-preview" class="summary-helper">Escanea un producto para agregarlo a la lista.</span>
+                </div>
+              </section>
+
+              <section class="subcard capture-list-card">
+                <div class="capture-list-head">
+                  <div class="subcard-head compact-head">
+                    <h3>Lista de capturas</h3>
+                    <p>Vista compacta para captura continua y scroll rápido.</p>
+                  </div>
+                  <span id="capture-inline-counter" class="inline-counter">0 registros</span>
+                </div>
+
+                <div id="capture-list-empty" class="empty-state">
+                  Aún no hay productos en la captura actual.
+                </div>
+                <div id="capture-list" class="capture-list"></div>
+              </section>
+
+              <div class="action-stack">
+                <button id="save-draft-btn" class="secondary-btn wide-btn" type="button" disabled>
+                  Guardar borrador
+                </button>
+                <button id="capture-submit-btn" class="primary-btn wide-btn" type="button" disabled>
+                  Enviar todo
+                </button>
               </div>
 
-              <div class="field-group">
-                <label for="state-select">Estado</label>
-                <select id="state-select" disabled>
-                  <option value="">Selecciona estado</option>
-                </select>
-              </div>
-
-              <div class="field-group">
-                <label for="store-select">Tienda</label>
-                <select id="store-select" disabled>
-                  <option value="">Selecciona tienda</option>
-                </select>
-              </div>
+              <div id="capture-feedback" class="feedback" aria-live="polite"></div>
             </div>
-
-            <div class="field-group">
-              <label for="capture-barcode">Código de barras</label>
-              <div class="inline-field">
-                <input
-                  id="capture-barcode"
-                  type="text"
-                  inputmode="numeric"
-                  autocomplete="off"
-                  placeholder="Escanea o captura manualmente"
-                />
-                <button id="capture-scan-btn" class="primary-btn" type="button">Escanear</button>
-              </div>
-            </div>
-
-            <button id="capture-lookup-btn" class="secondary-btn wide-btn" type="button">
-              Buscar producto
-            </button>
-
-            <div class="summary-box">
-              <span class="summary-label">Producto detectado</span>
-              <strong id="capture-product-name">Pendiente</strong>
-            </div>
-
-            <div class="field-group">
-              <label for="price-input">Precio</label>
-              <input
-                id="price-input"
-                type="number"
-                min="0"
-                step="0.01"
-                inputmode="decimal"
-                placeholder="0.00"
-                disabled
-              />
-            </div>
-
-            <button id="capture-submit-btn" class="primary-btn wide-btn" type="button" disabled>
-              Guardar precio
-            </button>
-
-            <div id="capture-feedback" class="feedback" aria-live="polite"></div>
           </div>
         </section>
       </main>
@@ -171,6 +198,46 @@
           <div id="scanner-reader" class="scanner-reader-fallback hidden"></div>
         </div>
         <p id="scanner-hint" class="scanner-hint">Apunta la cámara al código de barras.</p>
+      </div>
+    </div>
+
+    <div id="submit-modal" class="scanner-modal hidden" aria-hidden="true">
+      <div class="scanner-card submit-card">
+        <div class="scanner-head">
+          <div>
+            <p class="eyebrow">Confirmación</p>
+            <h3>Enviar captura</h3>
+          </div>
+          <button id="close-submit-modal-btn" class="ghost-btn" type="button">Cerrar</button>
+        </div>
+        <div class="submit-summary">
+          <div class="submit-location">
+            <span class="summary-label">Ubicación</span>
+            <strong id="submit-location-label">Pendiente</strong>
+          </div>
+          <div class="stats-grid submit-stats">
+            <article class="stat-box">
+              <span class="summary-label">Capturados</span>
+              <strong id="submit-total-count">0</strong>
+            </article>
+            <article class="stat-box">
+              <span class="summary-label">Listos</span>
+              <strong id="submit-ready-count">0</strong>
+            </article>
+            <article class="stat-box warning">
+              <span class="summary-label">Sin precio</span>
+              <strong id="submit-missing-price-count">0</strong>
+            </article>
+            <article class="stat-box danger">
+              <span class="summary-label">No registrados</span>
+              <strong id="submit-missing-product-count">0</strong>
+            </article>
+          </div>
+          <p id="submit-warning" class="scanner-hint"></p>
+        </div>
+        <div class="action-stack">
+          <button id="confirm-submit-btn" class="primary-btn wide-btn" type="button">Confirmar envío</button>
+        </div>
       </div>
     </div>
   </body>
